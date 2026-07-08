@@ -24,7 +24,7 @@ Build and run with Podman:
 
 ```bash
 podman build -t mooncode:local .
-podman run --rm -p 3000:3000 --tmpfs /tmp/mooncode:rw,size=512m mooncode:local
+podman run --rm -p 3000:3000 --tmpfs /tmp/mooncode:rw,size=512m,mode=1777 mooncode:local
 ```
 
 Open:
@@ -37,7 +37,7 @@ Docker works too:
 
 ```bash
 docker build -t mooncode:local .
-docker run --rm -p 3000:3000 --tmpfs /tmp/mooncode:rw,size=512m mooncode:local
+docker run --rm -p 3000:3000 --tmpfs /tmp/mooncode:rw,size=512m,mode=1777 mooncode:local
 ```
 
 ## Creating An Editor
@@ -166,7 +166,7 @@ Example:
 
 ```bash
 podman run --rm -p 3000:3000 \
-  --tmpfs /tmp/mooncode:rw,size=512m \
+  --tmpfs /tmp/mooncode:rw,size=512m,mode=1777 \
   -e MOONCODE_SNIPPET_TTL_SECONDS=86400 \
   mooncode:local
 ```

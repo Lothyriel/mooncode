@@ -70,12 +70,11 @@ impl LspSessionManager {
         tokio::fs::write(workspace.join("api.d.lua"), definitions).await?;
         tokio::fs::write(workspace.join("main.lua"), source).await?;
 
-        let api_path = workspace.join("api.d.lua");
+        let api_path = workspace.join("api.d.lua").to_string_lossy().into_owned();
         let luarc = serde_json::json!({
             "runtime.version": self.lua_runtime,
             "workspace.checkThirdParty": false,
             "workspace.library": [api_path],
-            "telemetry.enable": false,
         });
 
         let luarc = serde_json::to_vec_pretty(&luarc).map_err(|error| {

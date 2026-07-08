@@ -246,41 +246,33 @@ function registerLuaLanguage(): void {
     symbols: /[=><~:+\-*\/%^#.,;]+/,
     tokenPostfix: '.lua',
     tokenizer: {
-      comment: [
-        [/[^\]]+/, 'comment'],
-        [/\]\]/, 'comment', '@pop'],
-        [/./, 'comment']
-      ],
       root: [
         { include: '@whitespace' },
         [/[a-zA-Z_]\w*/, { cases: { '@builtins': 'type.identifier', '@keywords': 'keyword', '@default': 'identifier' } }],
         [/0[xX][0-9a-fA-F]+/, 'number.hex'],
         [/\d+\.\d+([eE][\-+]?\d+)?/, 'number.float'],
         [/\d+([eE][\-+]?\d+)?/, 'number'],
+        [/\[\[.*?\]\]/, 'string'],
         [/"/, 'string', '@stringDouble'],
         [/'/, 'string', '@stringSingle'],
-        [/\[\[/, 'string', '@stringLong'],
         [/[{}()[\]]/, '@brackets'],
         [/@symbols/, { cases: { '@operators': 'operator', '@default': 'delimiter' } }]
       ],
       stringDouble: [
-        [/[^\\"]+/, 'string'],
+        [/[^\\"\n]+/, 'string'],
         [/\\./, 'string.escape'],
-        [/"/, 'string', '@pop']
-      ],
-      stringLong: [
-        [/[^\]]+/, 'string'],
-        [/\]\]/, 'string', '@pop'],
-        [/./, 'string']
+        [/"/, 'string', '@pop'],
+        [/$/, 'string', '@pop']
       ],
       stringSingle: [
-        [/[^\\']+/, 'string'],
+        [/[^\\'\n]+/, 'string'],
         [/\\./, 'string.escape'],
-        [/'/, 'string', '@pop']
+        [/'/, 'string', '@pop'],
+        [/$/, 'string', '@pop']
       ],
       whitespace: [
         [/[ \t\r\n]+/, 'white'],
-        [/--\[\[/, 'comment', '@comment'],
+        [/--\[\[.*?\]\]/, 'comment'],
         [/--.*$/, 'comment']
       ]
     }
