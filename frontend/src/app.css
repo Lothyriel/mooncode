@@ -1,0 +1,261 @@
+:root {
+  color: #e5ecff;
+  background: #09111f;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+a {
+  color: #7dd3fc;
+}
+
+.setup-page,
+.expired-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.28), transparent 32rem),
+    linear-gradient(135deg, #0f172a 0%, #111827 46%, #020617 100%);
+}
+
+.setup-card {
+  width: min(100%, 540px);
+  padding: 30px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.84);
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(18px);
+}
+
+.compact-card {
+  display: grid;
+  gap: 12px;
+}
+
+.setup-card h1,
+.page-header h1 {
+  margin: 4px 0 0;
+  color: #f8fafc;
+  font-size: clamp(1.6rem, 4vw, 2.35rem);
+}
+
+.eyebrow {
+  margin: 0;
+  color: #93c5fd;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.setup-card label {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.setup-card input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 14px;
+  color: #eff6ff;
+  background: rgba(15, 23, 42, 0.95);
+  outline: none;
+}
+
+.setup-card input:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.18);
+}
+
+.setup-card button {
+  display: block;
+  width: 100%;
+  margin-top: 28px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 14px;
+  color: #082f49;
+  background: linear-gradient(135deg, #bae6fd, #38bdf8);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.setup-card button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.error-text {
+  color: #fecaca;
+}
+
+.editor-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100vh;
+  padding: 18px;
+  gap: 16px;
+  background: #07101f;
+}
+
+.editor-page.embed {
+  min-height: 100vh;
+  height: 100vh;
+  padding: 0;
+  gap: 0;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.76);
+}
+
+.status-pill {
+  max-width: 50%;
+  padding: 10px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 999px;
+  color: #bae6fd;
+  font-size: 0.88rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 18px;
+  background: #0f172a;
+}
+
+.embed .editor-card {
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  font-size: 0.86rem;
+}
+
+.editor-toolbar strong {
+  color: #f8fafc;
+}
+
+.editor-toolbar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monaco-host {
+  min-height: 380px;
+}
+
+.diagnostics-panel {
+  max-height: 26vh;
+  overflow: auto;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  background: #0b1120;
+}
+
+.diagnostics-title {
+  margin-bottom: 6px;
+  color: #f8fafc;
+  font-weight: 800;
+}
+
+.diagnostics-panel p {
+  margin: 0;
+}
+
+.diagnostic-item {
+  display: grid;
+  gap: 2px;
+  padding: 9px 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.diagnostic-item strong {
+  color: #fca5a5;
+}
+
+.diagnostic-item span {
+  color: #93c5fd;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 760px) {
+  .editor-page {
+    padding: 0;
+  }
+
+  .page-header,
+  .editor-card {
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .status-pill {
+    max-width: 100%;
+  }
+
+  .editor-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}

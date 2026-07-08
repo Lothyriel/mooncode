@@ -1,0 +1,10 @@
+.git
+.gitignore
+Dockerfile
+target
+frontend/dist
+frontend/node_modules
+*.log
+.env
+.env.*
+!.env.example
