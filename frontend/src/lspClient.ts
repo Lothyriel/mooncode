@@ -10,12 +10,23 @@ export interface LspHandle {
 export function connectLuaLanguageServer(sessionId: string): Promise<LspHandle> {
   return new Promise((resolve, reject) => {
     const webSocket = new WebSocket(lspWebSocketUrl(sessionId));
+    let settled = false;
 
     webSocket.onerror = () => {
-      reject(new Error('failed to connect to LuaLS WebSocket'));
+      if (!settled) {
+        settled = true;
+        reject(new Error('failed to connect to LuaLS WebSocket'));
+      }
     };
 
-    webSocket.onopen = () => {
+    webSocket.onclose = (event) => {
+      if (!settled) {
+        settled = true;
+        reject(new Error(`LuaLS WebSocket closed: code ${event.code}${event.reason ? `, ${event.reason}` : ''}`));
+      }
+    };
+
+    webSocket.onopen = async () => {
       const socket = toSocket(webSocket);
       const reader = new WebSocketMessageReader(socket);
       const writer = new WebSocketMessageWriter(socket);
@@ -31,17 +42,33 @@ export function connectLuaLanguageServer(sessionId: string): Promise<LspHandle> 
         name: 'LuaLS'
       });
 
-      void client.start();
+      const stopClient = async () => {
+        try {
+          await client.stop();
+        } catch {
+          // The language client can close while still starting if LuaLS exits early.
+        }
+      };
+
       reader.onClose(() => {
-        void client.stop();
+        void stopClient();
       });
 
-      resolve({
-        async dispose() {
-          await client.stop();
-          webSocket.close();
-        }
-      });
+      try {
+        await client.start();
+        settled = true;
+
+        resolve({
+          async dispose() {
+            await stopClient();
+            webSocket.close();
+          }
+        });
+      } catch (error) {
+        settled = true;
+        webSocket.close();
+        reject(error instanceof Error ? error : new Error('LuaLS client failed to start'));
+      }
     };
   });
 }

@@ -1,5 +1,5 @@
 use crate::{AppState, error::AppError};
-use axum::{extract::ws::Message, extract::ws::WebSocketUpgrade};
+use axum::extract::ws::{CloseFrame, Message, WebSocketUpgrade, close_code};
 use axum::{
     extract::{Path, State, ws::WebSocket},
     response::Response,
@@ -17,7 +17,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
     process::{Child, ChildStdin, ChildStdout, Command},
     sync::Mutex,
     task::JoinHandle,
@@ -69,10 +69,11 @@ impl LspSessionManager {
         tokio::fs::write(workspace.join("api.d.lua"), definitions).await?;
         tokio::fs::write(workspace.join("main.lua"), source).await?;
 
+        let api_path = workspace.join("api.d.lua");
         let luarc = serde_json::json!({
             "runtime.version": self.lua_runtime,
             "workspace.checkThirdParty": false,
-            "workspace.library": ["./api.d.lua"],
+            "workspace.library": [api_path],
             "telemetry.enable": false,
         });
 
@@ -98,9 +99,21 @@ impl LspSessionManager {
     pub(crate) async fn proxy_websocket(
         &self,
         session_id: String,
-        socket: WebSocket,
+        mut socket: WebSocket,
     ) -> Result<(), AppError> {
-        let transport = self.open_transport(&session_id).await?;
+        let transport = match self.open_transport(&session_id).await {
+            Ok(transport) => transport,
+            Err(error) => {
+                let reason = truncate_close_reason(&error.to_string());
+                let _ = socket
+                    .send(Message::Close(Some(CloseFrame {
+                        code: close_code::ERROR,
+                        reason: reason.into(),
+                    })))
+                    .await;
+                return Err(error);
+            }
+        };
         let session = Arc::clone(&transport.session);
         let result = proxy_lsp(socket, transport.stdin, transport.stdout).await;
         self.finish_connection(&session).await;
@@ -128,8 +141,26 @@ impl LspSessionManager {
             return Err(error);
         }
 
+        tracing::info!(
+            session_id = %session.id,
+            workspace = %session.workspace.display(),
+            "starting LuaLS process"
+        );
+
         let spawn_result = Command::new("lua-language-server")
             .current_dir(&session.workspace)
+            .arg(format!(
+                "--configpath={}",
+                session.workspace.join(".luarc.json").display()
+            ))
+            .arg(format!(
+                "--logpath={}",
+                session.workspace.join("log").display()
+            ))
+            .arg(format!(
+                "--metapath={}",
+                session.workspace.join("meta").display()
+            ))
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
@@ -154,9 +185,14 @@ impl LspSessionManager {
             .take()
             .ok_or_else(|| AppError::internal("lua-language-server stdout was not available"))?;
 
-        if let Some(mut stderr) = child.stderr.take() {
+        if let Some(stderr) = child.stderr.take() {
+            let session_id = session.id.clone();
             tokio::spawn(async move {
-                let _ = tokio::io::copy(&mut stderr, &mut tokio::io::sink()).await;
+                let mut lines = BufReader::new(stderr).lines();
+
+                while let Ok(Some(line)) = lines.next_line().await {
+                    tracing::warn!(session_id = %session_id, stderr = %line, "LuaLS stderr");
+                }
             });
         }
 
@@ -312,6 +348,13 @@ async fn proxy_lsp(
                 .map_err(to_io_error)?;
         }
 
+        let _ = ws_sender
+            .send(Message::Close(Some(CloseFrame {
+                code: close_code::NORMAL,
+                reason: "LuaLS stdout closed".into(),
+            })))
+            .await;
+
         Ok(())
     };
 
@@ -405,4 +448,21 @@ where
 
 fn to_io_error(error: axum::Error) -> io::Error {
     io::Error::new(io::ErrorKind::ConnectionAborted, error.to_string())
+}
+
+fn truncate_close_reason(reason: &str) -> String {
+    const MAX_REASON_BYTES: usize = 120;
+
+    if reason.len() <= MAX_REASON_BYTES {
+        return reason.to_string();
+    }
+
+    let truncate_at = reason
+        .char_indices()
+        .map(|(index, _)| index)
+        .take_while(|index| *index <= MAX_REASON_BYTES)
+        .last()
+        .unwrap_or(0);
+
+    reason[..truncate_at].to_string()
 }
