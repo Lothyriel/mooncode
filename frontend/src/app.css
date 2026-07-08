@@ -12,6 +12,7 @@
 html,
 body,
 #app {
+  height: 100%;
   min-height: 100%;
   margin: 0;
 }
@@ -127,8 +128,9 @@ a {
 }
 
 .editor-page.embed {
-  min-height: 100vh;
+  min-height: 0;
   height: 100vh;
+  height: 100dvh;
   padding: 0;
   gap: 0;
 }
@@ -167,7 +169,7 @@ a {
 }
 
 .embed .editor-card {
-  height: 100vh;
+  height: 100%;
   border: 0;
   border-radius: 0;
 }
@@ -197,6 +199,10 @@ a {
   min-height: 380px;
 }
 
+.embed .monaco-host {
+  min-height: 0;
+}
+
 .diagnostics-panel {
   max-height: 26vh;
   overflow: auto;
@@ -204,6 +210,12 @@ a {
   border-top: 1px solid rgba(148, 163, 184, 0.14);
   color: #cbd5e1;
   background: #0b1120;
+}
+
+.embed .diagnostics-panel {
+  min-height: 76px;
+  max-height: min(28vh, 180px);
+  max-height: min(28dvh, 180px);
 }
 
 .diagnostics-title {
@@ -257,5 +269,11 @@ a {
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;
+  }
+
+  .embed .editor-toolbar {
+    align-items: center;
+    flex-flow: row wrap;
+    gap: 6px 10px;
   }
 }
