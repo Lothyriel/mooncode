@@ -44,6 +44,7 @@ struct LspTransport {
     session: Arc<LspSession>,
     stdin: ChildStdin,
     stdout: ChildStdout,
+    server_workspace_uri: String,
 }
 
 impl LspSessionManager {
@@ -115,7 +116,13 @@ impl LspSessionManager {
             }
         };
         let session = Arc::clone(&transport.session);
-        let result = proxy_lsp(socket, transport.stdin, transport.stdout).await;
+        let result = proxy_lsp(
+            socket,
+            transport.stdin,
+            transport.stdout,
+            transport.server_workspace_uri,
+        )
+        .await;
         self.finish_connection(&session).await;
 
         result.map_err(|error| AppError::internal(format!("LSP proxy failed: {error}")))
@@ -198,10 +205,13 @@ impl LspSessionManager {
 
         *session.process.lock().await = Some(child);
 
+        let server_workspace_uri = file_uri_for_directory(&session.workspace)?;
+
         Ok(LspTransport {
             session,
             stdin,
             stdout,
+            server_workspace_uri,
         })
     }
 
@@ -312,8 +322,10 @@ async fn proxy_lsp(
     socket: WebSocket,
     mut stdin: ChildStdin,
     mut stdout: ChildStdout,
+    server_workspace_uri: String,
 ) -> io::Result<()> {
     let (mut ws_sender, mut ws_receiver) = socket.split();
+    let client_workspace_uri = "file:///workspace".to_string();
 
     let client_to_lsp = async {
         while let Some(message) = ws_receiver.next().await {
@@ -321,9 +333,24 @@ async fn proxy_lsp(
 
             match message {
                 Message::Text(text) => {
-                    write_lsp_message(&mut stdin, text.as_str().as_bytes()).await?
+                    let text = translate_lsp_json(
+                        text.as_str(),
+                        &client_workspace_uri,
+                        &server_workspace_uri,
+                    )?;
+                    write_lsp_message(&mut stdin, text.as_bytes()).await?
                 }
-                Message::Binary(bytes) => write_lsp_message(&mut stdin, &bytes).await?,
+                Message::Binary(bytes) => {
+                    let text = std::str::from_utf8(&bytes).map_err(|error| {
+                        io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            format!("client sent non-UTF-8 LSP JSON: {error}"),
+                        )
+                    })?;
+                    let text =
+                        translate_lsp_json(text, &client_workspace_uri, &server_workspace_uri)?;
+                    write_lsp_message(&mut stdin, text.as_bytes()).await?
+                }
                 Message::Close(_) => break,
                 Message::Ping(_) | Message::Pong(_) => {}
             }
@@ -341,6 +368,7 @@ async fn proxy_lsp(
                     format!("LSP server sent non-UTF-8 JSON: {error}"),
                 )
             })?;
+            let text = translate_lsp_json(&text, &server_workspace_uri, &client_workspace_uri)?;
 
             ws_sender
                 .send(Message::Text(text.into()))
@@ -448,6 +476,57 @@ where
 
 fn to_io_error(error: axum::Error) -> io::Error {
     io::Error::new(io::ErrorKind::ConnectionAborted, error.to_string())
+}
+
+fn file_uri_for_directory(path: &std::path::Path) -> Result<String, AppError> {
+    let uri = url::Url::from_directory_path(path).map_err(|_| {
+        AppError::internal(format!(
+            "failed to convert workspace path to file URI: {}",
+            path.display()
+        ))
+    })?;
+
+    Ok(uri.as_str().trim_end_matches('/').to_string())
+}
+
+fn translate_lsp_json(json: &str, from_workspace: &str, to_workspace: &str) -> io::Result<String> {
+    let mut value = serde_json::from_str::<serde_json::Value>(json).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("invalid LSP JSON message: {error}"),
+        )
+    })?;
+
+    translate_json_value(&mut value, from_workspace, to_workspace);
+    serde_json::to_string(&value).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("failed to serialize LSP JSON message: {error}"),
+        )
+    })
+}
+
+fn translate_json_value(value: &mut serde_json::Value, from_workspace: &str, to_workspace: &str) {
+    match value {
+        serde_json::Value::Array(items) => {
+            for item in items {
+                translate_json_value(item, from_workspace, to_workspace);
+            }
+        }
+        serde_json::Value::Object(fields) => {
+            for value in fields.values_mut() {
+                translate_json_value(value, from_workspace, to_workspace);
+            }
+        }
+        serde_json::Value::String(value) => {
+            if value == from_workspace {
+                *value = to_workspace.to_string();
+            } else if let Some(suffix) = value.strip_prefix(&format!("{from_workspace}/")) {
+                *value = format!("{to_workspace}/{suffix}");
+            }
+        }
+        serde_json::Value::Bool(_) | serde_json::Value::Null | serde_json::Value::Number(_) => {}
+    }
 }
 
 fn truncate_close_reason(reason: &str) -> String {

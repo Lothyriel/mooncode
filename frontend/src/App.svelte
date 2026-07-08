@@ -165,7 +165,7 @@
     await lsp?.dispose();
 
     await initializeLuaEditorServices();
-    editor = createLuaEditor(editorElement, source, handleSourceChanged);
+    editor = await createLuaEditor(editorElement, source, handleSourceChanged);
     diagnostics = editor.getDiagnostics();
     editor.onDiagnosticsChanged((nextDiagnostics) => {
       diagnostics = nextDiagnostics;
