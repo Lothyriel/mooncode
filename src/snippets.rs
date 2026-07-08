@@ -141,10 +141,10 @@ impl SnippetStore {
             .collect();
 
         for id in expired_ids {
-            if let Some(snippet) = self.inner.get(&id) {
-                if snippet.updated_at.elapsed() < self.ttl {
-                    continue;
-                }
+            if let Some(snippet) = self.inner.get(&id)
+                && snippet.updated_at.elapsed() < self.ttl
+            {
+                continue;
             }
 
             self.inner.remove(&id);

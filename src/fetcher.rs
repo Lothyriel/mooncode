@@ -67,10 +67,10 @@ impl PublicFetcher {
     pub(crate) async fn fetch_definitions(&self, url: &Url) -> Result<String, AppError> {
         let cache_key = url.as_str().to_string();
 
-        if let Some(cached) = self.definitions_cache.get(&cache_key) {
-            if cached.fetched_at.elapsed() < self.definitions_cache_ttl {
-                return Ok(cached.source.clone());
-            }
+        if let Some(cached) = self.definitions_cache.get(&cache_key)
+            && cached.fetched_at.elapsed() < self.definitions_cache_ttl
+        {
+            return Ok(cached.source.clone());
         }
 
         let source = self
@@ -132,13 +132,13 @@ impl PublicFetcher {
             )));
         }
 
-        if let Some(content_length) = response.content_length() {
-            if content_length > limit as u64 {
-                return Err(AppError::payload_too_large(format!(
-                    "{label} exceeds the {} byte limit",
-                    limit
-                )));
-            }
+        if let Some(content_length) = response.content_length()
+            && content_length > limit as u64
+        {
+            return Err(AppError::payload_too_large(format!(
+                "{label} exceeds the {} byte limit",
+                limit
+            )));
         }
 
         let mut body = Vec::new();

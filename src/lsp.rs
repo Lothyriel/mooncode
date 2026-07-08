@@ -257,10 +257,10 @@ impl LspSessionManager {
             tracing::warn!(%error, session_id = %session.id, "failed to kill LuaLS process");
         }
 
-        if let Err(error) = tokio::fs::remove_dir_all(&session.workspace).await {
-            if error.kind() != io::ErrorKind::NotFound {
-                tracing::warn!(%error, session_id = %session.id, "failed to delete LSP workspace");
-            }
+        if let Err(error) = tokio::fs::remove_dir_all(&session.workspace).await
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            tracing::warn!(%error, session_id = %session.id, "failed to delete LSP workspace");
         }
     }
 
