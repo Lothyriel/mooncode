@@ -112,7 +112,7 @@
     try {
       const remote = await getSnippet(snippetId);
       definitionsUrl = remote.definitionsUrl ?? '';
-      source = local?.source ?? remote.source;
+      source = remote.source;
       upsertLocalForRemote(snippetId, source, definitionsUrl);
       await mountEditor();
     } catch (error) {
