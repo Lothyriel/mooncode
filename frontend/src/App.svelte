@@ -36,10 +36,10 @@
   let definitionsUrl = '';
   let source = '';
 
-  let setupDefinitionsUrl = setupParams.get('definitionsUrl') ?? '';
-  let setupTemplateUrl = setupParams.get('templateUrl') ?? '';
+  let setupDefinitionsUrl = setupParams.get('definitionsUrl')?.trim() ?? '';
+  let setupTemplateUrl = setupParams.get('templateUrl')?.trim() ?? '';
   let setupError = '';
-  let creating = false;
+  let creating = route.mode === 'setup';
 
   let editorElement: HTMLDivElement;
   let editor: LuaEditorHandle | undefined;
@@ -55,9 +55,7 @@
   onMount(() => {
     if (mode === 'editor') {
       void loadEditor();
-    }
-
-    if (mode === 'setup' && embed && setupDefinitionsUrl && setupTemplateUrl) {
+    } else {
       void submitSetup();
     }
 
@@ -93,21 +91,17 @@
 
   async function submitSetup(): Promise<void> {
     setupError = '';
+    creating = true;
 
     try {
-      requireHttpsUrl(setupDefinitionsUrl, 'Definitions URL');
-      requireHttpsUrl(setupTemplateUrl, 'Template URL');
-      creating = true;
-
       const response = await createSnippet({
-        definitionsUrl: setupDefinitionsUrl,
-        templateUrl: setupTemplateUrl
+        definitionsUrl: optionalString(setupDefinitionsUrl),
+        templateUrl: optionalString(setupTemplateUrl)
       });
 
-      window.location.assign(`/editor/${response.id}${embed ? '?embed=true' : ''}`);
+      window.location.assign(newEditorUrl(response.id));
     } catch (error) {
       setupError = errorMessage(error);
-    } finally {
       creating = false;
     }
   }
@@ -117,7 +111,7 @@
 
     try {
       const remote = await getSnippet(snippetId);
-      definitionsUrl = remote.definitionsUrl;
+      definitionsUrl = remote.definitionsUrl ?? '';
       source = local?.source ?? remote.source;
       upsertLocalForRemote(snippetId, source, definitionsUrl);
       await mountEditor();
@@ -142,13 +136,13 @@
     loadState = 'Recovering expired snippet...';
 
     const response = await recoverSnippet({
-      definitionsUrl: local.definitionsUrl,
+      definitionsUrl: optionalString(local.definitionsUrl),
       source: local.source
     });
 
     replaceRemoteId(oldSnippetId, response.id);
     snippetId = response.id;
-    definitionsUrl = local.definitionsUrl;
+    definitionsUrl = local.definitionsUrl ?? '';
     source = local.source;
     replaceEditorUrl(response.id);
     postToParent({
@@ -206,16 +200,16 @@
   }
 
   function saveLocal(): void {
-    if (!snippetId || !definitionsUrl) {
+    if (!snippetId) {
       return;
     }
 
-    upsertLocalForRemote(snippetId, source, definitionsUrl);
+    upsertLocalForRemote(snippetId, source, optionalString(definitionsUrl));
     saveState = 'Saved locally';
   }
 
   async function saveRemote(): Promise<void> {
-    if (!snippetId || !definitionsUrl) {
+    if (!snippetId) {
       return;
     }
 
@@ -239,10 +233,10 @@
     const oldSnippetId = snippetId;
     saveState = 'Recovering expired snippet...';
 
-    const response = await recoverSnippet({ definitionsUrl, source });
+    const response = await recoverSnippet({ definitionsUrl: optionalString(definitionsUrl), source });
     replaceRemoteId(oldSnippetId, response.id);
     snippetId = response.id;
-    upsertLocalForRemote(snippetId, source, definitionsUrl);
+    upsertLocalForRemote(snippetId, source, optionalString(definitionsUrl));
     replaceEditorUrl(response.id);
     saveState = 'Saved';
     postToParent({
@@ -270,6 +264,21 @@
     }
 
     window.history.replaceState(null, '', url);
+  }
+
+  function newEditorUrl(nextSnippetId: string): string {
+    const url = new URL(`/editor/${nextSnippetId}`, window.location.origin);
+
+    if (embed) {
+      url.searchParams.set('embed', 'true');
+
+      const parentOrigin = setupParams.get('parentOrigin');
+      if (parentOrigin) {
+        url.searchParams.set('parentOrigin', parentOrigin);
+      }
+    }
+
+    return `${url.pathname}${url.search}`;
   }
 
   function clearTimers(): void {
@@ -330,16 +339,13 @@
     }
   }
 
-  function requireHttpsUrl(value: string, label: string): void {
-    const url = new URL(value);
-
-    if (url.protocol !== 'https:') {
-      throw new Error(`${label} must use HTTPS`);
-    }
-  }
-
   function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : 'Unexpected error';
+  }
+
+  function optionalString(value: string | undefined): string | undefined {
+    const trimmed = value?.trim() ?? '';
+    return trimmed || undefined;
   }
 </script>
 
@@ -349,38 +355,21 @@
 
 {#if mode === 'setup'}
   <main class="setup-page">
-    <form class="setup-card" onsubmit={(event) => { event.preventDefault(); void submitSetup(); }}>
+    <section class="setup-card compact-card">
       <div>
-        <p class="eyebrow">Standalone Lua workspace</p>
-        <h1>Create Lua editor</h1>
+        <p class="eyebrow">Mooncode</p>
+        <h1>{creating ? 'Creating Lua editor...' : 'Could not create editor'}</h1>
       </div>
-
-      <label>
-        <span>Definitions URL</span>
-        <input
-          bind:value={setupDefinitionsUrl}
-          placeholder="https://example.com/api.d.lua"
-          required
-          type="url"
-        />
-      </label>
-
-      <label>
-        <span>Template URL</span>
-        <input
-          bind:value={setupTemplateUrl}
-          placeholder="https://example.com/template.lua"
-          required
-          type="url"
-        />
-      </label>
 
       {#if setupError}
         <p class="error-text">{setupError}</p>
+        <button disabled={creating} type="button" onclick={() => void submitSetup()}>
+          {creating ? 'Creating...' : 'Try again'}
+        </button>
+      {:else}
+        <p>Starting with a blank Lua script. Paste or type anything and LuaLS will provide completions.</p>
       {/if}
-
-      <button disabled={creating} type="submit">{creating ? 'Creating...' : 'Create editor'}</button>
-    </form>
+    </section>
   </main>
 {:else if expired}
   <main class="expired-page">

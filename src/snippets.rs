@@ -25,7 +25,7 @@ pub(crate) struct SnippetStore {
 #[derive(Clone)]
 pub(crate) struct Snippet {
     pub(crate) source: String,
-    pub(crate) definitions_url: Url,
+    pub(crate) definitions_url: Option<Url>,
     updated_at: Instant,
 }
 
@@ -50,18 +50,27 @@ impl SnippetStore {
         });
     }
 
-    pub(crate) async fn create_from_urls(
+    pub(crate) async fn create(
         &self,
-        definitions_url: &str,
-        template_url: &str,
+        definitions_url: Option<&str>,
+        template_url: Option<&str>,
     ) -> Result<String, AppError> {
-        let definitions_url = self
-            .fetcher
-            .parse_https_url(definitions_url, "definitions")?;
-        let template_url = self.fetcher.parse_https_url(template_url, "template")?;
+        let definitions_url = optional_value(definitions_url)
+            .map(|url| self.fetcher.parse_https_url(url, "definitions"))
+            .transpose()?;
+        let template_url = optional_value(template_url)
+            .map(|url| self.fetcher.parse_https_url(url, "template"))
+            .transpose()?;
 
-        self.fetcher.fetch_definitions(&definitions_url).await?;
-        let source = self.fetcher.fetch_template(&template_url).await?;
+        if let Some(definitions_url) = &definitions_url {
+            self.fetcher.fetch_definitions(definitions_url).await?;
+        }
+
+        let source = if let Some(template_url) = &template_url {
+            self.fetcher.fetch_template(template_url).await?
+        } else {
+            String::new()
+        };
         enforce_snippet_limit(&source)?;
 
         Ok(self.insert(source, definitions_url))
@@ -70,13 +79,16 @@ impl SnippetStore {
     pub(crate) async fn recover(
         &self,
         source: String,
-        definitions_url: &str,
+        definitions_url: Option<&str>,
     ) -> Result<String, AppError> {
         enforce_snippet_limit(&source)?;
-        let definitions_url = self
-            .fetcher
-            .parse_https_url(definitions_url, "definitions")?;
-        self.fetcher.fetch_definitions(&definitions_url).await?;
+        let definitions_url = optional_value(definitions_url)
+            .map(|url| self.fetcher.parse_https_url(url, "definitions"))
+            .transpose()?;
+
+        if let Some(definitions_url) = &definitions_url {
+            self.fetcher.fetch_definitions(definitions_url).await?;
+        }
 
         Ok(self.insert(source, definitions_url))
     }
@@ -117,7 +129,7 @@ impl SnippetStore {
         self.fetcher.fetch_definitions(url).await
     }
 
-    fn insert(&self, source: String, definitions_url: Url) -> String {
+    fn insert(&self, source: String, definitions_url: Option<Url>) -> String {
         let id = Uuid::new_v4().simple().to_string();
 
         self.inner.insert(
@@ -155,15 +167,15 @@ impl SnippetStore {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CreateSnippetRequest {
-    definitions_url: String,
-    template_url: String,
+    definitions_url: Option<String>,
+    template_url: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RecoverSnippetRequest {
     source: String,
-    definitions_url: String,
+    definitions_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -180,7 +192,7 @@ pub(crate) struct CreateSnippetResponse {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct GetSnippetResponse {
     source: String,
-    definitions_url: String,
+    definitions_url: Option<String>,
 }
 
 pub(crate) async fn create_snippet(
@@ -189,7 +201,10 @@ pub(crate) async fn create_snippet(
 ) -> Result<Json<CreateSnippetResponse>, AppError> {
     let id = state
         .snippets
-        .create_from_urls(&request.definitions_url, &request.template_url)
+        .create(
+            request.definitions_url.as_deref(),
+            request.template_url.as_deref(),
+        )
         .await?;
 
     Ok(Json(CreateSnippetResponse { id }))
@@ -201,7 +216,7 @@ pub(crate) async fn recover_snippet(
 ) -> Result<Json<CreateSnippetResponse>, AppError> {
     let id = state
         .snippets
-        .recover(request.source, &request.definitions_url)
+        .recover(request.source, request.definitions_url.as_deref())
         .await?;
 
     Ok(Json(CreateSnippetResponse { id }))
@@ -215,7 +230,7 @@ pub(crate) async fn get_snippet(
 
     Ok(Json(GetSnippetResponse {
         source: snippet.source,
-        definitions_url: snippet.definitions_url.to_string(),
+        definitions_url: snippet.definitions_url.map(|url| url.to_string()),
     }))
 }
 
@@ -237,4 +252,8 @@ fn enforce_snippet_limit(source: &str) -> Result<(), AppError> {
     }
 
     Ok(())
+}
+
+fn optional_value(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
 }

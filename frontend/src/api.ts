@@ -1,15 +1,15 @@
 export interface CreateSnippetRequest {
-  definitionsUrl: string;
-  templateUrl: string;
+  definitionsUrl?: string;
+  templateUrl?: string;
 }
 
 export interface RecoverSnippetRequest {
-  definitionsUrl: string;
+  definitionsUrl?: string;
   source: string;
 }
 
 export interface SnippetResponse {
-  definitionsUrl: string;
+  definitionsUrl?: string | null;
   source: string;
 }
 

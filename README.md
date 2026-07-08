@@ -42,18 +42,28 @@ docker run --rm -p 3000:3000 --tmpfs /tmp/mooncode:rw,size=512m,mode=1777 moonco
 
 ## Creating An Editor
 
-Open `/editor` and provide two public HTTPS URLs:
+Open `/editor` to create a blank `main.lua` snippet and start editing immediately:
 
-- Definitions URL: a LuaCATS/LuaLS definition file, for example `https://example.com/api.d.lua`
-- Template URL: the initial `main.lua` source, for example `https://example.com/template.lua`
+```text
+/editor
+```
 
-Mooncode fetches both resources, validates them as Lua syntax, creates a snippet, and redirects to:
+Mooncode creates a snippet and redirects to:
 
 ```text
 /editor/<snippet-id>
 ```
 
-The definitions are used by LuaLS. The template becomes the initial source for `main.lua`.
+To preload LuaCATS/LuaLS definitions or starter source, pass public HTTPS URLs as query parameters:
+
+```text
+/editor?definitionsUrl=https%3A%2F%2Fexample.com%2Fapi.d.lua&templateUrl=https%3A%2F%2Fexample.com%2Ftemplate.lua
+```
+
+- Definitions URL: a LuaCATS/LuaLS definition file, for example `https://example.com/api.d.lua`
+- Template URL: the initial `main.lua` source, for example `https://example.com/template.lua`
+
+When provided, Mooncode fetches those resources, validates them as Lua syntax, and uses them for LuaLS and the initial source. If either URL is omitted, definitions default to empty and source defaults to a blank script.
 
 ## Embedding
 
@@ -186,6 +196,8 @@ POST /api/snippets
 }
 ```
 
+Both fields are optional. Sending `{}` creates a blank snippet with no custom definitions.
+
 Response:
 
 ```json
@@ -206,6 +218,8 @@ POST /api/snippets/recover
   "definitionsUrl": "https://example.com/api.d.lua"
 }
 ```
+
+`definitionsUrl` is optional.
 
 Response:
 
@@ -229,6 +243,8 @@ Response:
   "definitionsUrl": "https://example.com/api.d.lua"
 }
 ```
+
+`definitionsUrl` is `null` when the snippet has no custom definitions.
 
 Expired or missing snippets return `404`.
 

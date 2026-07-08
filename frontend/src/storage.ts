@@ -1,5 +1,5 @@
 export interface LocalSnippet {
-  definitionsUrl: string;
+  definitionsUrl?: string;
   localId: string;
   remoteId?: string;
   source: string;
@@ -15,7 +15,7 @@ export function getLocalByRemoteId(remoteId: string): LocalSnippet | undefined {
 export function upsertLocalForRemote(
   remoteId: string,
   source: string,
-  definitionsUrl: string
+  definitionsUrl?: string
 ): LocalSnippet {
   const snippets = readSnippets();
   const existing = snippets.find((snippet) => snippet.remoteId === remoteId);

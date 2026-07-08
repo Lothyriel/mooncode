@@ -293,10 +293,11 @@ pub(crate) async fn create_session(
     axum::Json(request): axum::Json<CreateSessionRequest>,
 ) -> Result<axum::Json<CreateSessionResponse>, AppError> {
     let snippet = state.snippets.get(&request.snippet_id)?;
-    let definitions = state
-        .snippets
-        .fetch_definitions(&snippet.definitions_url)
-        .await?;
+    let definitions = if let Some(definitions_url) = &snippet.definitions_url {
+        state.snippets.fetch_definitions(definitions_url).await?
+    } else {
+        String::new()
+    };
     let session_id = state
         .sessions
         .create_session(&snippet.source, &definitions)
