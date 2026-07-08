@@ -8,7 +8,12 @@
     recoverSnippet,
     updateSnippet
   } from './api';
-  import { createLuaEditor, type Diagnostic, type LuaEditorHandle } from './editor';
+  import {
+    createLuaEditor,
+    initializeLuaEditorServices,
+    type Diagnostic,
+    type LuaEditorHandle
+  } from './editor';
   import { connectLuaLanguageServer, type LspHandle } from './lspClient';
   import {
     getLocalByRemoteId,
@@ -159,6 +164,7 @@
     editor?.dispose();
     await lsp?.dispose();
 
+    await initializeLuaEditorServices();
     editor = createLuaEditor(editorElement, source, handleSourceChanged);
     diagnostics = editor.getDiagnostics();
     editor.onDiagnosticsChanged((nextDiagnostics) => {

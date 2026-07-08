@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "monaco-editor": "^0.52.2",
+    "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@20.2.1",
     "monaco-languageclient": "^9.8.0",
     "svelte": "^5.0.0",
     "vscode-languageclient": "^9.0.1",

@@ -1,14 +1,11 @@
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import 'monaco-editor/esm/vs/basic-languages/lua/lua.contribution';
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { initServices } from 'monaco-languageclient/vscode/services';
 
 const modelUri = monaco.Uri.parse('file:///workspace/main.lua');
+let servicesReady: Promise<boolean | undefined> | undefined;
 
-self.MonacoEnvironment = {
-  getWorker() {
-    return new EditorWorker();
-  }
-};
+configureMonacoEnvironment();
 
 export interface Diagnostic {
   endColumn: number;
@@ -27,11 +24,24 @@ export interface LuaEditorHandle {
   setValue(source: string): void;
 }
 
+export function initializeLuaEditorServices(): Promise<boolean | undefined> {
+  servicesReady ??= initServices(
+    {},
+    {
+      caller: 'mooncode',
+      monacoWorkerFactory: configureMonacoEnvironment
+    }
+  );
+
+  return servicesReady;
+}
+
 export function createLuaEditor(
   container: HTMLElement,
   source: string,
   onChange: (source: string) => void
 ): LuaEditorHandle {
+  registerLuaLanguage();
   monaco.editor.getModel(modelUri)?.dispose();
 
   const model = monaco.editor.createModel(source, 'lua', modelUri);
@@ -78,6 +88,21 @@ export function createLuaEditor(
       }
     }
   };
+}
+
+function configureMonacoEnvironment(): void {
+  self.MonacoEnvironment = {
+    ...(self.MonacoEnvironment ?? {}),
+    getWorker() {
+      return new EditorWorker();
+    }
+  };
+}
+
+function registerLuaLanguage(): void {
+  if (!monaco.languages.getLanguages().some((language) => language.id === 'lua')) {
+    monaco.languages.register({ extensions: ['.lua'], id: 'lua' });
+  }
 }
 
 function diagnosticsForModel(model: monaco.editor.ITextModel): Diagnostic[] {
