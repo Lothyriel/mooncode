@@ -213,9 +213,7 @@ a {
 }
 
 .embed .diagnostics-panel {
-  min-height: 76px;
-  max-height: min(28vh, 180px);
-  max-height: min(28dvh, 180px);
+  display: none;
 }
 
 .diagnostics-title {
