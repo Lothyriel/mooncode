@@ -43,6 +43,7 @@
 
   let editorElement: HTMLDivElement;
   let editor: LuaEditorHandle | undefined;
+  let pendingParentSource: string | undefined;
   let lsp: LspHandle | undefined;
   let diagnostics: Diagnostic[] = [];
   let expired = false;
@@ -67,7 +68,11 @@
       parentTargetOrigin = event.origin;
 
       if (event.data?.type === 'mooncode:set-source' && typeof event.data.source === 'string') {
-        editor?.setValue(event.data.source);
+        if (editor) {
+          editor.setValue(event.data.source);
+        } else {
+          pendingParentSource = event.data.source;
+        }
       }
 
       if (event.data?.type === 'mooncode:get-source') {
@@ -160,6 +165,11 @@
 
     await initializeLuaEditorServices();
     editor = await createLuaEditor(editorElement, source, handleSourceChanged);
+    if (pendingParentSource !== undefined) {
+      source = pendingParentSource;
+      editor.setValue(pendingParentSource);
+      pendingParentSource = undefined;
+    }
     diagnostics = editor.getDiagnostics();
     editor.onDiagnosticsChanged((nextDiagnostics) => {
       diagnostics = nextDiagnostics;
