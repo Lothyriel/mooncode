@@ -17,6 +17,7 @@
   import { connectLuaLanguageServer, type LspHandle } from './lspClient';
   import {
     getLocalByRemoteId,
+    getLocalSnippets,
     replaceRemoteId,
     upsertLocalForRemote,
     type LocalSnippet
@@ -39,7 +40,8 @@
   let setupDefinitionsUrl = setupParams.get('definitionsUrl')?.trim() ?? '';
   let setupTemplateUrl = setupParams.get('templateUrl')?.trim() ?? '';
   let setupError = '';
-  let creating = route.mode === 'setup';
+  let creating = false;
+  let localSnippets: LocalSnippet[] = [];
 
   let editorElement: HTMLDivElement;
   let editor: LuaEditorHandle | undefined;
@@ -56,8 +58,10 @@
   onMount(() => {
     if (mode === 'editor') {
       void loadEditor();
-    } else {
+    } else if (setupDefinitionsUrl || setupTemplateUrl) {
       void submitSetup();
+    } else {
+      localSnippets = getLocalSnippets().filter((snippet) => snippet.remoteId).slice(0, 10);
     }
 
     const onMessage = (event: MessageEvent) => {
@@ -357,6 +361,22 @@
     const trimmed = value?.trim() ?? '';
     return trimmed || undefined;
   }
+
+  function snippetPreview(snippet: LocalSnippet): string {
+    const preview = snippet.source
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find(Boolean);
+
+    return preview || 'Empty Lua script';
+  }
+
+  function formatUpdatedAt(timestamp: number): string {
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    }).format(new Date(timestamp));
+  }
 </script>
 
 <svelte:head>
@@ -365,19 +385,36 @@
 
 {#if mode === 'setup'}
   <main class="setup-page">
-    <section class="setup-card compact-card">
+    <section class="setup-card home-card">
       <div>
         <p class="eyebrow">Mooncode</p>
-        <h1>{creating ? 'Creating Lua editor...' : 'Could not create editor'}</h1>
+        <h1>Your Lua sessions</h1>
+        <p class="home-intro">Pick up where you left off or start a new script.</p>
       </div>
+
+      <button class="new-session-button" disabled={creating} type="button" onclick={() => void submitSetup()}>
+        {creating ? 'Creating...' : 'New session'}
+      </button>
 
       {#if setupError}
         <p class="error-text">{setupError}</p>
-        <button disabled={creating} type="button" onclick={() => void submitSetup()}>
-          {creating ? 'Creating...' : 'Try again'}
-        </button>
+      {/if}
+
+      {#if localSnippets.length > 0}
+        <div class="session-list">
+          <p class="section-label">Recent sessions</p>
+          {#each localSnippets as snippet}
+            <a class="session-card" href={`/editor/${encodeURIComponent(snippet.remoteId ?? snippet.localId)}`}>
+              <div class="session-card-header">
+                <strong>{formatUpdatedAt(snippet.updatedAt)}</strong>
+                <span>{snippet.source.split(/\r?\n/).length} lines</span>
+              </div>
+              <code>{snippetPreview(snippet)}</code>
+            </a>
+          {/each}
+        </div>
       {:else}
-        <p>Starting with a blank Lua script. Paste or type anything and LuaLS will provide completions.</p>
+        <p class="empty-sessions">Your saved sessions will appear here automatically.</p>
       {/if}
     </section>
   </main>

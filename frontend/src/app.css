@@ -56,6 +56,86 @@ a {
   gap: 12px;
 }
 
+.home-card {
+  display: grid;
+  gap: 20px;
+}
+
+.home-intro,
+.empty-sessions {
+  margin-bottom: 0;
+  color: #cbd5e1;
+}
+
+.new-session-button {
+  width: 100%;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 14px;
+  color: #082f49;
+  background: linear-gradient(135deg, #bae6fd, #38bdf8);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.new-session-button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.session-list {
+  display: grid;
+  gap: 10px;
+}
+
+.section-label {
+  margin: 0 0 2px;
+  color: #93c5fd;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.session-card {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  color: inherit;
+  background: rgba(15, 23, 42, 0.7);
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.session-card:hover,
+.session-card:focus-visible {
+  border-color: rgba(125, 211, 252, 0.65);
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.session-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #f8fafc;
+  font-size: 0.86rem;
+}
+
+.session-card-header span {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.session-card code {
+  overflow: hidden;
+  color: #bae6fd;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .setup-card h1,
 .page-header h1 {
   margin: 4px 0 0;

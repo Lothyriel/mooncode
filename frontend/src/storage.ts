@@ -8,6 +8,10 @@ export interface LocalSnippet {
 
 const STORAGE_KEY = 'mooncode:snippets';
 
+export function getLocalSnippets(): LocalSnippet[] {
+  return readSnippets().sort((left, right) => right.updatedAt - left.updatedAt);
+}
+
 export function getLocalByRemoteId(remoteId: string): LocalSnippet | undefined {
   return readSnippets().find((snippet) => snippet.remoteId === remoteId);
 }
