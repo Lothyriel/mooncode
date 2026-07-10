@@ -36,6 +36,7 @@
   let parentTargetOrigin = resolveInitialParentOrigin();
   let definitionsUrl = '';
   let source = '';
+  let initialSource = '';
 
   let setupDefinitionsUrl = setupParams.get('definitionsUrl')?.trim() ?? '';
   let setupTemplateUrl = setupParams.get('templateUrl')?.trim() ?? '';
@@ -122,7 +123,7 @@
       const remote = await getSnippet(snippetId);
       definitionsUrl = remote.definitionsUrl ?? '';
       source = remote.source;
-      upsertLocalForRemote(snippetId, source, definitionsUrl);
+      initialSource = remote.source;
       await mountEditor();
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
@@ -153,6 +154,7 @@
     snippetId = response.id;
     definitionsUrl = local.definitionsUrl ?? '';
     source = local.source;
+    initialSource = local.source;
     replaceEditorUrl(response.id);
     postToParent({
       type: 'mooncode:snippet-replaced',
@@ -214,7 +216,7 @@
   }
 
   function saveLocal(): void {
-    if (!snippetId) {
+    if (!snippetId || source === initialSource) {
       return;
     }
 
