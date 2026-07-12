@@ -198,10 +198,12 @@
       const session = await createSession(snippetId);
       lsp = await connectLuaLanguageServer(session.sessionId);
       lspState = 'LSP Ready';
+      postToParent({ type: 'mooncode:lsp-state', state: 'ready' });
       publishValidation();
     } catch (error) {
       lspState = `LSP unavailable: ${errorMessage(error)}`;
       validationState = 'unavailable';
+      postToParent({ type: 'mooncode:lsp-state', state: 'unavailable' });
       publishValidation();
     }
   }
