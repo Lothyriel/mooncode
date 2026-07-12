@@ -49,6 +49,7 @@
   let pendingParentSource: string | undefined;
   let lsp: LspHandle | undefined;
   let diagnostics: Diagnostic[] = [];
+  let validationState: 'pending' | 'valid' | 'invalid' | 'unavailable' = 'pending';
   let expired = false;
   let loadState = route.mode === 'editor' ? 'Loading snippet...' : '';
   let saveState = 'Saved';
@@ -66,7 +67,8 @@
     }
 
     const onMessage = (event: MessageEvent) => {
-      if (!embed || typeof event.data !== 'object' || !isAllowedParentOrigin(event.origin)) {
+      const expectedSource = embed ? window.parent : window.opener;
+      if (typeof event.data !== 'object' || event.source !== expectedSource || !isAllowedParentOrigin(event.origin)) {
         return;
       }
 
@@ -86,6 +88,10 @@
           snippetId,
           source: editor?.getValue() ?? source
         });
+      }
+
+      if (event.data?.type === 'mooncode:validate') {
+        postValidation();
       }
     };
 
@@ -179,6 +185,7 @@
     diagnostics = editor.getDiagnostics();
     editor.onDiagnosticsChanged((nextDiagnostics) => {
       diagnostics = nextDiagnostics;
+      publishValidation();
     });
 
     loadState = 'Editor ready';
@@ -191,13 +198,17 @@
       const session = await createSession(snippetId);
       lsp = await connectLuaLanguageServer(session.sessionId);
       lspState = 'LSP Ready';
+      publishValidation();
     } catch (error) {
       lspState = `LSP unavailable: ${errorMessage(error)}`;
+      validationState = 'unavailable';
+      publishValidation();
     }
   }
 
   function handleSourceChanged(nextSource: string): void {
     source = nextSource;
+    validationState = 'pending';
     saveState = 'Changed';
     postToParent({ type: 'mooncode:changed', snippetId, source });
 
@@ -264,11 +275,31 @@
   }
 
   function postToParent(message: Record<string, unknown>): void {
-    if (!embed || window.parent === window || !parentTargetOrigin) {
+    const target = embed ? window.parent : window.opener;
+    if (!target || target === window || !parentTargetOrigin) {
       return;
     }
 
-    window.parent.postMessage(message, parentTargetOrigin);
+    target.postMessage(message, parentTargetOrigin);
+  }
+
+  function publishValidation(): void {
+    if (lspState === 'LSP Ready') {
+      validationState = diagnostics.some((diagnostic) => diagnostic.severity === 'Error')
+        ? 'invalid'
+        : 'valid';
+    }
+    postValidation();
+  }
+
+  function postValidation(): void {
+    postToParent({
+      type: 'mooncode:validation',
+      snippetId,
+      source: editor?.getValue() ?? source,
+      diagnostics,
+      state: validationState
+    });
   }
 
   function replaceEditorUrl(nextSnippetId: string): void {
@@ -319,7 +350,7 @@
   }
 
   function resolveInitialParentOrigin(): string {
-    if (!embed) {
+    if (!embed && !window.opener) {
       return window.location.origin;
     }
 
